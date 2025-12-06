@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Online Application / Registration</title>
+
+<!-- Simple embedded CSS -->
+<style>
+  :root{
+    --accent: #0b6efd;
+    --bg: #f6f8fb;
+    --card: #ffffff;
+    --muted: #6b7280;
+    --radius: 10px;
+  }
+  *{box-sizing:border-box}
+  body{font-family:Inter, Arial, Helvetica, sans-serif;margin:0;background:var(--bg);color:#111}
+  .wrap{max-width:900px;margin:28px auto;padding:18px}
+  header{background:var(--accent);color:#fff;padding:16px;border-radius:8px}
+  header h1{margin:0 0 4px 0;font-size:1.35rem}
+  header p{margin:0;font-size:0.95rem;opacity:0.95}
+  form.card{background:var(--card);padding:18px;border-radius:var(--radius);box-shadow:0 8px 24px rgba(11,17,34,0.06);margin-top:16px}
+  label{display:block;font-weight:600;margin-top:12px}
+  .hint{font-weight:400;color:var(--muted);font-size:0.95rem;margin-top:6px}
+  input[type="text"], input[type="email"], select, textarea{
+    width:100%;padding:10px;border-radius:8px;border:1px solid #e6eef6;margin-top:6px;font-size:0.95rem;
+  }
+  textarea{min-height:100px}
+  .row{display:flex;gap:12px}
+  .col{flex:1}
+  .actions{display:flex;gap:10px;align-items:center;margin-top:14px}
+  .btn{background:var(--accent);color:#fff;padding:10px 14px;border-radius:8px;border:0;cursor:pointer;font-weight:700}
+  .btn.ghost{background:#fff;border:1px solid #e6eef6;color:var(--accent)}
+  .error{color:#b91c1c;margin-top:6px;display:none}
+  .result{margin-top:18px;background:#fff;padding:18px;border-radius:10px;box-shadow:0 8px 24px rgba(11,17,34,0.06)}
+  .result h2{margin:0 0 6px 0}
+  .field{margin-top:8px}
+  .label{font-weight:700;color:var(--muted);font-size:0.95rem}
+  .value{margin-top:6px;font-size:1rem}
+  .small{font-size:0.9rem;color:var(--muted)}
+  @media (max-width:700px){ .row{flex-direction:column} }
+</style>
+
+<!-- jQuery CDN -->
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>Online Application / Registration</h1>
+      <p>Fill the form and click <strong>Submit</strong>. The formatted application will be displayed below so you can print or save it.</p>
+    </header>
+
+    <form id="appForm" class="card" enctype="multipart/form-data" novalidate>
+      <label for="fullName">Full Name *</label>
+      <input id="fullName" name="fullName" type="text" placeholder="John Doe" required>
+
+      <div class="row">
+        <div class="col">
+          <label for="email">Email *</label>
+          <input id="email" name="email" type="email" placeholder="you@example.com" required>
+        </div>
+        <div class="col">
+          <label for="phone">Phone</label>
+          <input id="phone" name="phone" type="text" placeholder="+91 98xxxx">
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="col">
+          <label for="dob">Date of Birth</label>
+          <input id="dob" name="dob" type="text" placeholder="DD/MM/YYYY">
+        </div>
+        <div class="col">
+          <label for="gender">Gender</label>
+          <select id="gender" name="gender">
+            <option value="">-- Select --</option>
+            <option>Female</option>
+            <option>Male</option>
+            <option>Other</option>
+            <option>Prefer not to say</option>
+          </select>
+        </div>
+      </div>
+
+      <label for="address">Address</label>
+      <textarea id="address" name="address" placeholder="Flat, street, city, state, postal code"></textarea>
+
+      <label for="education">Highest Education</label>
+      <select id="education" name="education">
+        <option value="">-- Select --</option>
+        <option>High School</option>
+        <option>Bachelor's</option>
+        <option>Master's</option>
+        <option>Doctorate</option>
+        <option>Other</option>
+      </select>
+
+      <label for="skills">Skills / Hobbies</label>
+      <input id="skills" name="skills" type="text" placeholder="HTML, CSS, JavaScript">
+
+      <label for="resume">Upload Resume (PDF) — optional</label>
+      <input id="resume" name="resume" type="file" accept="application/pdf">
+
+      <div id="formError" class="error"></div>
+
+      <div class="actions">
+        <button id="submitBtn" class="btn" type="submit">Submit</button>
+        <button id="resetBtn" type="button" class="btn ghost">Reset</button>
+        <button id="printBtn" type="button" class="btn ghost" style="margin-left:auto">Print Result</button>
+      </div>
+    </form>
+
+    <!-- result container -->
+    <div id="resultWrap" class="result" style="display:none" aria-live="polite"></div>
+
+  </div>
+  <link rel="stylesheet" href="style.css">
+
+
+<script>
+$(function(){
+  const $form = $('#appForm');
+  const $error = $('#formError');
+  const $resultWrap = $('#resultWrap');
+  const $submitBtn = $('#submitBtn');
+  const $printBtn = $('#printBtn');
+
+  function validate() {
+    $error.hide();
+    const name = $('#fullName').val().trim();
+    const email = $('#email').val().trim();
+    if (!name || !email) {
+      $error.text('Please enter your name and a valid email.').show();
+      return false;
+    }
+    const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailPattern.test(email)) {
+      $error.text('Please enter a valid email address.').show();
+      return false;
+    }
+    return true;
+  }
+
+  // Build formatted HTML summary from form values and optionally a resume file link
+  function buildResultHtml(formEl) {
+    const fd = new FormData(formEl);
+    const fullName = fd.get('fullName') || '';
+    const email = fd.get('email') || '';
+    const phone = fd.get('phone') || '';
+    const dob = fd.get('dob') || '';
+    const gender = fd.get('gender') || '';
+    const address = fd.get('address') || '';
+    const education = fd.get('education') || '';
+    const skills = fd.get('skills') || '';
+
+    // Start HTML
+    let html = '<h2>Application Summary</h2>';
+    html += '<p class="small">This is a client-side formatted preview of the data you submitted.</p>';
+    html += '<div class="field"><div class="label">Full Name</div><div class="value">' + $('<div>').text(fullName).html() + '</div></div>';
+    html += '<div class="field"><div class="label">Email</div><div class="value">' + $('<div>').text(email).html() + (phone ? ' • ' + $('<div>').text(phone).html() : '') + '</div></div>';
+    html += '<div class="field"><div class="label">Personal Details</div><div class="value">' +
+            (dob ? '<strong>DOB:</strong> ' + $('<div>').text(dob).html() + '<br>' : '') +
+            (gender ? '<strong>Gender:</strong> ' + $('<div>').text(gender).html() + '<br>' : '') +
+            (education ? '<strong>Education:</strong> ' + $('<div>').text(education).html() + '<br>' : '') +
+            '</div></div>';
+    html += '<div class="field"><div class="label">Address</div><div class="value"><pre style="white-space:pre-wrap;margin:0;background:transparent;border:none;padding:0;">' + $('<div>').text(address).html() + '</pre></div></div>';
+    html += '<div class="field"><div class="label">Skills / Hobbies</div><div class="value">' + $('<div>').text(skills).html() + '</div></div>';
+
+    // handle resume file (if present) using URL.createObjectURL so user can open/download locally
+    const file = $('#resume')[0].files && $('#resume')[0].files[0];
+    if (file) {
+      // Only allow small/demo size warning
+      if (file.size > 10 * 1024 * 1024) {
+        html += '<div class="field"><div class="label">Resume</div><div class="value small" style="color:#b91c1c">Uploaded file is large and will not be available as local preview.</div></div>';
+      } else {
+        const fileUrl = URL.createObjectURL(file);
+        html += '<div class="field"><div class="label">Uploaded Resume</div><div class="value"><a href="' + fileUrl + '" target="_blank" download="' + encodeURIComponent(file.name) + '">Open / Download Resume (' + $('<div>').text(file.name).html() + ')</a></div></div>';
+      }
+    }
+
+    // timestamp
+    html += '<div class="field"><div class="label">Submitted On</div><div class="value small">' + new Date().toLocaleString() + '</div></div>';
+
+    return html;
+  }
+
+  // Submit handler (client-side display)
+  $form.on('submit', function(e){
+    e.preventDefault();
+    $error.hide();
+
+    if (!validate()) return;
+
+    // Disable submit while processing
+    $submitBtn.prop('disabled', true).text('Processing...');
+
+    // Build and show formatted summary immediately (client-side)
+    const resultHtml = buildResultHtml(this);
+    $resultWrap.html(resultHtml).show();
+    // Scroll to result
+    $('html,body').animate({scrollTop: $resultWrap.offset().top - 10}, 400);
+
+    // Optionally: send to server for persistent storage (uncomment if you have a server endpoint like process.php)
+    /*
+    const formData = new FormData(this);
+    $.ajax({
+      url: 'process.php', // server-side endpoint (must exist on your host)
+      type: 'POST',
+      data: formData,
+      contentType: false,
+      processData: false,
+      success: function(response){
+        // If server returns something useful you can show it or merge with client preview
+        console.log('Server response:', response);
+      },
+      error: function(xhr, status, err){
+        console.error('Server error', err);
+      },
+      complete: function(){
+        $submitBtn.prop('disabled', false).text('Submit');
+      }
+    });
+    */
+
+    // Re-enable submit (since this demo does client-only display)
+    $submitBtn.prop('disabled', false).text('Submit');
+  });
+
+  // Reset behavior
+  $('#resetBtn').on('click', function(){
+    $form[0].reset();
+    $resultWrap.hide().empty();
+    $error.hide();
+  });
+
+  // Print the result (open print preview)
+  $printBtn.on('click', function(){
+    if ($resultWrap.is(':visible')) {
+      // Open a new window with only the result to print neatly
+      const w = window.open('', '_blank');
+      const doc = w.document;
+      doc.write('<!doctype html><html><head><meta charset="utf-8"><title>Print - Application</title>');
+      // Basic print styles (you can expand)
+      doc.write('<style>body{font-family:Arial,Helvetica,sans-serif;padding:18px;color:#111} h2{margin-top:0} .label{color:#6b7280;font-weight:700} pre{white-space:pre-wrap}</style>');
+      doc.write('</head><body>');
+      doc.write($resultWrap.html());
+      doc.write('</body></html>');
+      doc.close();
+      w.focus();
+      // Wait a bit for images / blobs to load
+      setTimeout(function(){ w.print(); }, 400);
+    } else {
+      alert('No submission to print yet. Please submit the form first.');
+    }
+  });
+
+});
+</script>
+</body>
+</html>
